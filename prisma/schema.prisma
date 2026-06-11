@@ -1,0 +1,140 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  INVESTOR
+  CORPORATE
+  ADMIN
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum DealStatus {
+  OPEN
+  PARTIALLY_FILLED
+  CLOSED
+}
+
+enum InterestStatus {
+  PENDING
+  CONVERTED
+  WITHDRAWN
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String
+  name          String
+  role          Role
+  isActive      Boolean   @default(true)
+  refreshToken  String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  dealsCreated      Deal[]              @relation("DealCreator")
+  investorProfile   InvestorProfile?
+  interests         Interest[]
+  investments       Investment[]
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model InvestorProfile {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  riskAppetite       RiskLevel
+  preferredIndustries String[]
+  minBudget          Decimal  @db.Decimal(15, 2)
+  maxBudget          Decimal  @db.Decimal(15, 2)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([riskAppetite])
+  @@map("investor_preferences")
+}
+
+model Deal {
+  id                  String     @id @default(uuid())
+  companyName         String
+  industry            String
+  investmentRequired  Decimal    @db.Decimal(15, 2)
+  expectedRoi         Decimal    @db.Decimal(5, 2)
+  riskLevel           RiskLevel
+  riskScore           Int
+  status              DealStatus @default(OPEN)
+  description         String
+  minInvestment       Decimal    @db.Decimal(15, 2)
+  maxInvestment       Decimal    @db.Decimal(15, 2)
+  targetAmount        Decimal    @db.Decimal(15, 2)
+  currentRaisedAmount Decimal    @default(0) @db.Decimal(15, 2)
+  closingDate         DateTime
+  tags                String[]
+  createdById         String
+  isDeleted           Boolean    @default(false)
+  deletedAt           DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  createdBy   User         @relation("DealCreator", fields: [createdById], references: [id])
+  interests   Interest[]
+  investments Investment[]
+
+  @@index([status, isDeleted])
+  @@index([industry])
+  @@index([riskLevel])
+  @@index([expectedRoi])
+  @@index([closingDate])
+  @@index([createdAt])
+  @@index([companyName])
+  @@map("deals")
+}
+
+model Interest {
+  id        String         @id @default(uuid())
+  dealId    String
+  investorId String
+  amount    Decimal        @db.Decimal(15, 2)
+  status    InterestStatus @default(PENDING)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  deal     Deal @relation(fields: [dealId], references: [id])
+  investor User @relation(fields: [investorId], references: [id])
+
+  @@unique([dealId, investorId])
+  @@index([dealId])
+  @@index([investorId])
+  @@index([status])
+  @@map("interests")
+}
+
+model Investment {
+  id         String   @id @default(uuid())
+  dealId     String
+  investorId String
+  amount     Decimal  @db.Decimal(15, 2)
+  createdAt  DateTime @default(now())
+
+  deal     Deal @relation(fields: [dealId], references: [id])
+  investor User @relation(fields: [investorId], references: [id])
+
+  @@index([dealId])
+  @@index([investorId])
+  @@index([createdAt])
+  @@map("investments")
+}
